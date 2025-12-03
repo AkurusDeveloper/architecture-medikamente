@@ -1,0 +1,193 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+LAYOUT_WITH_LEGEND()
+
+title C4 Context: Целевая архитектура "Медикаменте" с Privacy by Design
+
+'----------------------
+' АКТОРЫ (ПОЛЬЗОВАТЕЛИ)
+'----------------------
+Person(patient, "Пациент", "Использует портал и мобильное приложение для записи, просмотра результатов анализов и заключений")
+Person(doctor, "Врач", "Проводит приёмы, ведёт медкарты, назначает анализы")
+Person(receptionist, "Администратор ресепшена", "Регистрирует пациентов, управляет записями на приём")
+Person(cashier, "Кассир", "Принимает платежи, пробивает чеки")
+Person(accountant, "Бухгалтер", "Ведёт финансовый учёт, формирует отчёты")
+Person(warehouse_keeper, "Кладовщик", "Учитывает ТМЦ, ведёт складской учёт")
+Person(it_admin, "IT Администратор", "Управляет системой, настраивает политики безопасности")
+Person(bi_analyst, "BI/ML Аналитик", "Работает с аналитическими данными, строит модели")
+
+'----------------------
+' ВНЕШНИЕ СИСТЕМЫ
+'----------------------
+System_Ext(external_lab, "Внешняя лаборатория", "Внешняя система лаборатории для проведения анализов")
+System_Ext(onec_accounting, "1С:Бухгалтерия", "Учёт платежей, проводки, финансовые отчёты")
+System_Ext(onec_trade, "1С:Торговля и склад", "Учёт ТМЦ, накладные, инвентаризация")
+System_Ext(kkm, "ККМ", "Фискальные регистраторы для пробития чеков")
+System_Ext(payment_gateway, "Платёжный шлюз", "Внешний платёжный шлюз для приёма платежей")
+
+'----------------------
+' СИСТЕМА МЕДИКАМЕНТЕ
+'----------------------
+System_Boundary(medikamente_platform, "Medicamente Platform") {
+    
+    ' ===== КЛИЕНТСКИЕ ПРИЛОЖЕНИЯ =====
+    System(client_portal, "Клиентский портал", "Web-портал для пациентов: запись на приём, просмотр результатов, управление согласиями")
+    System(mobile_app, "Мобильное приложение", "Мобильное приложение для пациентов (iOS/Android)")
+    System(staff_portal, "Портал сотрудников", "Внутренний портал для ресепшена, врачей, кассиров, бухгалтерии, склада")
+    
+    ' ===== БИЗНЕС-СЕРВИСЫ =====
+    System(crm_system, "CRM система", "Управление взаимоотношениями с клиентами, история взаимодействий")
+    System(scheduling_service, "Сервис записи", "Управление записями на приём, расписаниями врачей")
+    System(medical_records_service, "Сервис медкарт", "Управление медицинскими картами, историями болезни, диагнозами")
+    System(billing_service, "Биллинг сервис", "Обработка платежей, формирование счетов, интеграция с ККМ")
+    System(lab_integration_service, "Сервис интеграции с лабораторией", "Обмен данными с внешней лабораторией с минимизацией ПДн")
+    System(document_service, "Сервис документов", "Безопасное хранение и управление сканами, PDF, медицинскими изображениями")
+    System(onec_integration_service, "Сервис интеграции с 1С", "Интеграция с 1С:Бухгалтерия и 1С:Торговля")
+    
+    ' ===== API GATEWAY =====
+    System(api_gateway, "API Gateway", "Единая точка входа, TLS, rate limiting, WAF, применение политик безопасности")
+    
+    ' ===== PRIVACY & SECURITY SERVICES =====
+    System(iam_service, "IAM / Auth Service", "Keycloak/OIDC: единая аутентификация, RBAC/ABAC, MFA, управление ролями")
+    System(privacy_service, "Privacy / Data Protection Service", "Централизованное применение политик доступа, PDP, проверка тегов конфиденциальности")
+    System(consent_service, "Consent Management Service", "Управление согласиями пациентов, настройками приватности, ограничениями аналитики")
+    System(audit_service, "Audit & Logging Service", "Сбор, хранение и анализ событий доступа к данным, SIEM, мониторинг аномалий")
+    System(data_tagging_service, "Data Tagging / Metadata Catalog", "Хранение метаданных о категориях данных, управление тегами (PII, PHI, financial)")
+    System(crypto_service, "Crypto & Key Management", "HashiCorp Vault/KMS: шифрование полей и хранилищ, управление ключами, HSM")
+    
+    ' ===== АНАЛИТИЧЕСКИЙ СЛОЙ =====
+    System(etl_service, "ETL / De-identification Service", "Выгрузка данных из операционных систем, обезличивание/псевдонимизация по тегам, агрегация")
+    System(data_lake, "Data Lake / Data Warehouse", "Хранилище обезличенных и агрегированных данных для аналитики")
+    System(bi_system, "BI / Reporting System", "Отчётность, дашборды, аналитика на основе обезличенных данных")
+    System(ml_platform, "ML/AI Platform", "Песочница для машинного обучения, работа только с де-идентифицированными данными")
+}
+
+'----------------------
+' СВЯЗИ: ПАЦИЕНТЫ
+'----------------------
+Rel(patient, client_portal, "Запись на приём, просмотр результатов, управление согласиями", "HTTPS, OAuth2")
+Rel(patient, mobile_app, "Запись на приём, просмотр результатов, уведомления", "HTTPS, OAuth2")
+Rel(client_portal, api_gateway, "API запросы", "TLS 1.3, через IAM")
+Rel(mobile_app, api_gateway, "API запросы", "TLS 1.3, через IAM")
+
+'----------------------
+' СВЯЗИ: СОТРУДНИКИ
+'----------------------
+Rel(receptionist, staff_portal, "Регистрация пациентов, управление записями", "HTTPS, через IAM")
+Rel(doctor, staff_portal, "Работа с медкартами, журналами, назначения", "HTTPS, через IAM, ABAC")
+Rel(cashier, staff_portal, "Приём платежей, пробитие чеков", "HTTPS, через IAM, RBAC")
+Rel(accountant, staff_portal, "Финансовая отчётность, учёт", "HTTPS, через IAM, RBAC")
+Rel(warehouse_keeper, staff_portal, "Учёт ТМЦ, накладные", "HTTPS, через IAM, RBAC")
+Rel(it_admin, staff_portal, "Управление системой, настройка политик", "HTTPS, через IAM, повышенные права")
+Rel(staff_portal, api_gateway, "API запросы", "TLS 1.3, через IAM")
+
+'----------------------
+' СВЯЗИ: API GATEWAY → БИЗНЕС-СЕРВИСЫ
+'----------------------
+Rel(api_gateway, iam_service, "Аутентификация и авторизация", "OIDC/OAuth2, получение токенов и ролей")
+Rel(api_gateway, privacy_service, "Проверка политик доступа", "PDP: кто/что/к каким тегам, решение allow/deny + маскирование")
+Rel(api_gateway, scheduling_service, "API записи на приём", "Только после проверки IAM + Privacy Service")
+Rel(api_gateway, medical_records_service, "API доступа к медкартам", "Только после проверки IAM + Privacy Service, ABAC")
+Rel(api_gateway, billing_service, "API платежей", "Только после проверки IAM + Privacy Service, RBAC")
+Rel(api_gateway, crm_system, "API CRM", "Только после проверки IAM + Privacy Service")
+Rel(api_gateway, lab_integration_service, "API интеграции с лабораторией", "Только после проверки IAM + Privacy Service")
+
+'----------------------
+' СВЯЗИ: БИЗНЕС-СЕРВИСЫ → PRIVACY SERVICES
+'----------------------
+Rel(medical_records_service, data_tagging_service, "Запрос/применение тегов", "patient.medical, patient.pii, классификация данных")
+Rel(scheduling_service, data_tagging_service, "Тегирование ПДн в записях", "patient.pii, sensitivity:high")
+Rel(billing_service, data_tagging_service, "Тегирование финансовых данных", "finance.payment, sensitivity:medium")
+Rel(lab_integration_service, data_tagging_service, "Тегирование медданных анализов", "patient.medical, sensitivity:critical")
+Rel(medical_records_service, crypto_service, "Шифрование/расшифровка", "Чувствительные поля и файлы, HSM/KMS")
+Rel(billing_service, crypto_service, "Шифрование финансовых данных", "TDE, ключи из KMS")
+Rel(document_service, crypto_service, "Шифрование документов", "SSE-KMS для Object Storage")
+Rel(medical_records_service, audit_service, "Аудит доступа к медкартам", "Кто читал/менял, когда, что")
+Rel(scheduling_service, audit_service, "Аудит изменений записей", "События изменения расписания")
+Rel(billing_service, audit_service, "Аудит платежей", "Кто проводил платежи, суммы")
+Rel(client_portal, consent_service, "Управление согласиями", "Просмотр/изменение согласий на обработку ПДн")
+Rel(medical_records_service, consent_service, "Проверка согласий", "Можно ли обрабатывать данные пациента")
+
+'----------------------
+' СВЯЗИ: ИНТЕГРАЦИИ С ВНЕШНИМИ СИСТЕМАМИ
+'----------------------
+Rel(lab_integration_service, external_lab, "Заказы/результаты анализов", "mTLS, минимизация ПДн (ID вместо ФИО), псевдонимизация, OAuth2")
+Rel(external_lab, lab_integration_service, "Результаты анализов", "mTLS, только обезличенные идентификаторы")
+Rel(billing_service, kkm, "Пробитие чеков", "TLS, фискальные данные")
+Rel(kkm, billing_service, "Статусы чеков", "TLS")
+Rel(billing_service, payment_gateway, "Обработка платежей", "TLS, PCI DSS compliance")
+Rel(billing_service, onec_integration_service, "Данные о платежах", "TLS, шифрование")
+Rel(onec_integration_service, onec_accounting, "Проводки, платежи", "TLS, синхронизация данных")
+Rel(onec_integration_service, onec_trade, "Данные по ТМЦ", "TLS, синхронизация данных")
+
+'----------------------
+' СВЯЗИ: АНАЛИТИЧЕСКИЙ СЛОЙ
+'----------------------
+Rel(medical_records_service, etl_service, "Выгрузка данных с тегами", "Только структурированные данные, не файлы, проверка тегов")
+Rel(scheduling_service, etl_service, "Выгрузка записей", "С учётом тегов, обезличивание")
+Rel(billing_service, etl_service, "Выгрузка финансовых данных", "С учётом тегов, агрегация")
+Rel(etl_service, privacy_service, "Проверка политик обезличивания", "Применение правил по тегам pii-remove-for-bi")
+Rel(etl_service, consent_service, "Проверка согласий на аналитику", "Можно ли использовать данные пациента в аналитике")
+Rel(etl_service, data_tagging_service, "Получение правил обезличивания", "По тегам данных")
+Rel(etl_service, data_lake, "Загрузка обезличенных данных", "Псевдонимизация ID, удаление patient.pii_strong, агрегация")
+Rel(data_lake, bi_system, "Агрегированные данные для отчётов", "Только обезличенные данные, без ПДн")
+Rel(data_lake, ml_platform, "Датасеты для моделей", "Только де-идентифицированные данные, без прямых идентификаторов")
+Rel(bi_analyst, bi_system, "Аналитика, отчёты", "Доступ только к обезличенным данным")
+Rel(bi_analyst, ml_platform, "Обучение/запуск моделей", "Работа в песочнице, только с де-ID данными")
+Rel(etl_service, audit_service, "Аудит выгрузок в аналитику", "Что выгружено, когда, кем, с какими тегами")
+
+'----------------------
+' ПРИМЕЧАНИЯ О PRIVACY BY DESIGN
+'----------------------
+note right of privacy_service
+  **Privacy by Design: Proactive & Embedded**
+  - Все запросы к данным проходят через Privacy Service
+  - Автоматическое применение политик на основе тегов
+  - Предотвращение утечек до их возникновения
+end note
+
+note right of consent_service
+  **Privacy by Design: Respect for User Privacy**
+  - Пациент контролирует свои данные
+  - Управление согласиями на обработку
+  - Ограничения на использование в аналитике
+end note
+
+note right of etl_service
+  **Privacy by Design: Data Minimization**
+  - Обезличивание перед попаданием в аналитику
+  - Удаление ПДн по тегам pii-remove-for-bi
+  - Агрегация данных для снижения рисков
+end note
+
+note right of data_lake
+  **Privacy by Design: Full Functionality**
+  - Аналитика работает с обезличенными данными
+  - Сохранение бизнес-ценности без компромиссов в конфиденциальности
+  - Win-win: аналитика + защита данных
+end note
+
+note right of audit_service
+  **Privacy by Design: Visibility & Transparency**
+  - Полный аудит всех операций с данными
+  - Прозрачность для расследований
+  - Мониторинг аномалий в реальном времени
+end note
+
+note right of iam_service
+  **Privacy by Design: Privacy as Default**
+  - Минимальные привилегии по умолчанию
+  - RBAC/ABAC для гранулярного контроля
+  - MFA для доступа к чувствительным данным
+end note
+
+note right of crypto_service
+  **Privacy by Design: End-to-End Security**
+  - Шифрование на всех этапах: at-rest, in-transit
+  - Управление ключами через KMS/HSM
+  - Защита данных по всему пути
+end note
+
+@enduml
+

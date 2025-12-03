@@ -1,0 +1,73 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title DFD: Приём пациента врачом и ведение медицинской карты
+
+LAYOUT_WITH_LEGEND()
+
+' Внешние сущности
+Person(patient, "Пациент", "Посещает врача")
+Person(doctor, "Врач", "Проводит приём, ведёт медкарту")
+Person(receptionist, "Администратор", "Помогает с доступом к данным")
+
+' Системы и хранилища
+System_Boundary(medikamente, "Система Медикаменте") {
+    Container(file_server, "Файловый сервер", "Windows Server 2022", "Хранит медкарты и документы")
+    ContainerDb(excel_journals, "Journals/", "Excel", "Журналы записей")
+    ContainerDb(patient_folders, "Pacients/[PatientID]/", "Папки", "Медицинские карты пациентов")
+    ContainerDb(medical_files, "Медкарты\n(PDF, JPG, DOCX)", "Файлы", "Результаты осмотров, диагнозы, назначения, сканы")
+    ContainerDb(visit_notes, "Записи о визитах\n(текстовые файлы)", "Файлы", "Врачебные записи, жалобы, анамнез")
+    System(ad, "Active Directory", "Windows AD", "Аутентификация")
+    System(mail, "Exchange Server", "Email", "Передача документов")
+}
+
+' Потоки данных
+Rel(patient, doctor, "Жалобы, симптомы,\nмедицинская информация", "Устно на приёме")
+Rel(doctor, ad, "Аутентификация", "LDAP")
+Rel(doctor, excel_journals, "Просмотр записи\nпациента на приём", "Чтение ПДн и контактов")
+Rel(doctor, patient_folders, "Доступ к папке пациента", "Чтение истории болезни")
+Rel(doctor, medical_files, "Создание/обновление\nмедицинских документов", "Диагнозы, назначения, заключения, сканы")
+Rel(doctor, visit_notes, "Создание записи о визите", "Анамнез, жалобы, результаты осмотра, план лечения")
+Rel(doctor, mail, "Отправка документов\nколлегам или пациенту", "Меддокументы с ПДн и диагнозами")
+Rel(receptionist, patient_folders, "Помощь в доступе\nк документам", "Чтение/копирование файлов")
+
+' Примечания о безопасности
+note right of medical_files
+  **Критические проблемы:**
+  - Медицинская тайна (323-ФЗ) в открытом виде
+  - Диагнозы, результаты анализов без шифрования
+  - Нет контроля доступа на уровне документов
+  - Нет аудита чтения/изменения
+  - Нет версионирования
+  - **Теги:** patient.medical, patient.pii_strong
+end note
+
+note right of visit_notes
+  **Проблемы безопасности:**
+  - Медицинские данные в открытом виде
+  - Нет классификации по чувствительности
+  - Нет контроля целостности
+  - **Теги:** patient.medical, no-logs
+end note
+
+note right of mail
+  **Критическая проблема:**
+  - Передача медицинской тайны по email
+  - Нарушение 323-ФЗ (медицинская тайна)
+  - Нет DLP контроля
+  - Нет шифрования вложений
+  - **Требуется:** запрет передачи медданных по email
+end note
+
+note right of patient_folders
+  **Проблемы безопасности:**
+  - Хранение на общем сетевом ресурсе
+  - Нет разграничения доступа между врачами
+  - Нет шифрования
+  - Нет контроля копирования файлов
+  - **Теги:** patient.medical, patient.pii, encrypt-at-rest
+end note
+
+@enduml
+
