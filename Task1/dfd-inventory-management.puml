@@ -1,0 +1,76 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title DFD: Учёт ТМЦ и работа склада
+
+LAYOUT_WITH_LEGEND()
+
+' Внешние сущности
+Person(warehouse_keeper, "Кладовщик", "Учитывает ТМЦ, ведёт складской учёт")
+Person(bookkeeper, "Бухгалтер", "Контролирует учёт ТМЦ в 1С")
+Person(doctor, "Врач", "Запрашивает материалы для работы")
+Person(supplier, "Поставщик", "Поставляет ТМЦ")
+
+' Системы и хранилища
+System_Boundary(medikamente, "Система Медикаменте") {
+    SystemDb(onec_trade, "1С:Торговля и склад", "1С", "Учёт ТМЦ, накладные, инвентаризация")
+    SystemDb(onec_accounting, "1С:Бухгалтерия", "1С", "Учёт стоимости ТМЦ, проводки")
+    Container(file_server, "Файловый сервер", "Windows Server 2022", "Хранит документы")
+    ContainerDb(inventory_docs, "Складские документы\n(Excel, PDF)", "Файлы", "Накладные, акты, инвентаризации")
+    ContainerDb(supplier_info, "Данные поставщиков\n(Excel)", "Файлы", "Реквизиты, контакты, договоры")
+    System(ad, "Active Directory", "Windows AD", "Аутентификация")
+    System(mail, "Exchange Server", "Email", "Передача документов")
+}
+
+' Потоки данных
+Rel(supplier, warehouse_keeper, "Поставка ТМЦ\n(накладные, счета)", "Бумажные документы/email")
+Rel(warehouse_keeper, ad, "Аутентификация", "LDAP")
+Rel(warehouse_keeper, onec_trade, "Ввод данных о приходе/расходе\nТМЦ, создание накладных", "Номенклатура, количество, единицы измерения")
+Rel(warehouse_keeper, inventory_docs, "Создание/хранение\nскладских документов", "Накладные, акты инвентаризации")
+Rel(warehouse_keeper, supplier_info, "Обновление данных\nо поставщиках", "Реквизиты, контакты")
+Rel(warehouse_keeper, mail, "Отправка заявок\nи документов", "Заявки на закупку, накладные")
+Rel(doctor, warehouse_keeper, "Запрос материалов\nдля работы", "Устно/письменно")
+Rel(bookkeeper, ad, "Аутентификация", "LDAP")
+Rel(bookkeeper, onec_trade, "Контроль учёта ТМЦ", "Чтение данных")
+Rel(bookkeeper, onec_accounting, "Проводки по ТМЦ,\nучёт стоимости", "Финансовые операции")
+Rel(onec_trade, onec_accounting, "Обмен данными\nо стоимости ТМЦ", "Синхронизация данных")
+Rel(bookkeeper, inventory_docs, "Работа с документами", "Чтение накладных, актов")
+Rel(bookkeeper, mail, "Отправка отчётов\nи документов", "Финансовые документы")
+
+' Примечания о безопасности
+note right of onec_trade
+  **Проблемы безопасности:**
+  - 1С в файловом режиме
+  - Бизнес-данные (номенклатура, цены) без защиты
+  - Нет шифрования
+  - Нет контроля доступа на уровне данных
+  - **Теги:** inventory.tmc, internal
+end note
+
+note right of inventory_docs
+  **Проблемы безопасности:**
+  - Документы могут содержать ПДн (если привязаны к пациентам)
+  - Нет классификации документов
+  - Нет шифрования
+  - Нет контроля доступа
+  - **Теги:** inventory.tmc, internal
+end note
+
+note right of supplier_info
+  **Проблемы безопасности:**
+  - Контактные данные поставщиков
+  - Бизнес-информация
+  - Нет защиты
+  - **Теги:** partner, internal
+end note
+
+note right of mail
+  **Проблемы безопасности:**
+  - Передача бизнес-документов
+  - Возможна утечка коммерческой информации
+  - Нет DLP контроля
+end note
+
+@enduml
+

@@ -1,0 +1,76 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title DFD: Обработка и учёт платежей
+
+LAYOUT_WITH_LEGEND()
+
+' Внешние сущности
+Person(patient, "Пациент", "Оплачивает услуги")
+Person(cashier, "Кассир", "Принимает платежи, пробивает чеки")
+Person(bookkeeper, "Бухгалтер", "Ведёт учёт в 1С")
+Person(accountant, "Главный бухгалтер", "Контролирует финансовые операции")
+
+' Системы и хранилища
+System_Boundary(medikamente, "Система Медикаменте") {
+    Container(kkm, "ККМ", "Фискальный регистратор", "Пробивка чеков, фискальные данные")
+    SystemDb(onec_accounting, "1С:Бухгалтерия", "1С", "Учёт платежей, проводки, отчёты")
+    Container(file_server, "Файловый сервер", "Windows Server 2022", "Хранит документы")
+    ContainerDb(payment_docs, "Платежные документы\n(Excel, PDF)", "Файлы", "Счета, акты, накладные")
+    ContainerDb(excel_patients, "Patients.xlsx", "Excel", "Связь платежей с пациентами")
+    System(ad, "Active Directory", "Windows AD", "Аутентификация")
+    System(mail, "Exchange Server", "Email", "Передача финансовых документов")
+}
+
+' Потоки данных
+Rel(patient, cashier, "Оплата услуг\n(наличные/карта)", "Лично")
+Rel(cashier, ad, "Аутентификация", "LDAP")
+Rel(cashier, excel_patients, "Поиск пациента\nдля привязки платежа", "Чтение ПДн")
+Rel(cashier, kkm, "Пробитие чека", "Сумма, услуга, ФИО пациента (на чеке)")
+Rel(kkm, onec_accounting, "Передача данных о платеже", "Дата, время, сумма, UID чека, ФИО")
+Rel(cashier, payment_docs, "Создание документов\nо платеже", "Счета, акты с ПДн")
+Rel(bookkeeper, ad, "Аутентификация", "LDAP")
+Rel(bookkeeper, onec_accounting, "Обработка платежей,\nпроводки, отчёты", "Чтение/запись финансовых данных")
+Rel(bookkeeper, payment_docs, "Работа с платёжными\nдокументами", "Чтение/создание документов")
+Rel(bookkeeper, mail, "Отправка отчётов\nи документов", "Финансовые документы с ПДн")
+Rel(accountant, onec_accounting, "Контроль и анализ\nфинансовых операций", "Чтение всех данных")
+
+' Примечания о безопасности
+note right of kkm
+  **Проблемы безопасности:**
+  - Фискальные данные содержат ПДн (ФИО на чеке)
+  - Передача данных в 1С без шифрования
+  - Нет контроля целостности данных
+  - **Теги:** finance.payment, patient.pii
+end note
+
+note right of onec_accounting
+  **Проблемы безопасности:**
+  - 1С в файловом режиме (не серверный)
+  - Финансовые данные + ПДн в одной системе
+  - Нет шифрования БД
+  - Нет разграничения доступа на уровне записей
+  - Нет аудита доступа
+  - **Теги:** finance.payment, patient.pii, encrypt-at-rest
+end note
+
+note right of payment_docs
+  **Проблемы безопасности:**
+  - Документы с ПДн и финансовыми данными
+  - Хранение на общем ресурсе
+  - Нет шифрования
+  - Нет контроля доступа
+  - **Теги:** finance.payment, patient.pii
+end note
+
+note right of mail
+  **Проблемы безопасности:**
+  - Передача финансовых документов с ПДн
+  - Нет DLP контроля
+  - Нет шифрования
+  - Риск утечки финансовых данных
+end note
+
+@enduml
+

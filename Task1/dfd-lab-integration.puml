@@ -1,0 +1,81 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title DFD: Обмен данными с лабораторией
+
+LAYOUT_WITH_LEGEND()
+
+' Внешние сущности
+Person(doctor, "Врач", "Выписывает направления на анализы")
+Person(lab_staff, "Сотрудник лаборатории", "Обрабатывает анализы, передаёт результаты")
+Person(receptionist, "Администратор", "Помогает с передачей данных")
+
+' Системы и хранилища
+System_Boundary(medikamente, "Система Медикаменте") {
+    Container(file_server, "Файловый сервер", "Windows Server 2022", "Хранит результаты анализов")
+    ContainerDb(excel_patients, "Patients.xlsx", "Excel", "Данные пациентов для направлений")
+    ContainerDb(lab_registry, "Laboratory Registry/", "Папки", "Реестры и результаты анализов")
+    ContainerDb(lab_results, "Результаты анализов\n(PDF, JPG, Excel)", "Файлы", "Результаты анализов с ПДн и медданными")
+    ContainerDb(lab_registry_excel, "RegistryByDate.xlsx", "Excel", "Реестры анализов по датам")
+    System(ad, "Active Directory", "Windows AD", "Аутентификация")
+    System(mail, "Exchange Server", "Email", "Передача направлений и результатов")
+}
+
+System_Ext(external_lab, "Внешняя лаборатория", "Внешняя система лаборатории")
+
+' Потоки данных
+Rel(doctor, ad, "Аутентификация", "LDAP")
+Rel(doctor, excel_patients, "Получение данных пациента\nдля направления", "Чтение ПДн: ФИО, ДР, контакты")
+Rel(doctor, mail, "Отправка направлений\nна анализы", "Email с ПДн и медданными пациента")
+Rel(receptionist, excel_patients, "Подготовка списков\nпациентов для лаборатории", "Чтение ПДн")
+Rel(receptionist, mail, "Передача данных\nв лабораторию", "Email со списками пациентов")
+Rel(external_lab, mail, "Передача результатов анализов", "Email с результатами (PDF, Excel)")
+Rel(lab_staff, mail, "Получение результатов\nот лаборатории", "Чтение email с вложениями")
+Rel(lab_staff, ad, "Аутентификация", "LDAP")
+Rel(lab_staff, lab_registry_excel, "Создание/обновление\nреестра анализов", "ФИО, анализ, статус, результат")
+Rel(lab_staff, lab_results, "Сохранение файлов\nрезультатов анализов", "PDF, JPG с результатами и ПДн")
+Rel(lab_staff, lab_registry, "Организация хранения\nпо датам/пациентам", "Структурирование файлов")
+Rel(doctor, lab_registry, "Просмотр результатов\nанализов пациента", "Чтение файлов с медданными")
+Rel(doctor, lab_results, "Доступ к результатам\nконкретного пациента", "Чтение PDF/JPG")
+
+' Примечания о безопасности
+note right of mail
+  **КРИТИЧЕСКАЯ ПРОБЛЕМА:**
+  - Передача ПДн и медицинской тайны по публичному email
+  - Нарушение 152-ФЗ и 323-ФЗ
+  - Нет шифрования
+  - Нет контроля целостности
+  - Нет аутентификации отправителя
+  - **Требуется:** mTLS, защищённый API, минимизация ПДн
+end note
+
+note right of lab_results
+  **КРИТИЧЕСКИЕ ПРОБЛЕМЫ:**
+  - Медицинская тайна (323-ФЗ) в открытом виде
+  - Результаты анализов содержат ПДн и диагнозы
+  - Нет шифрования файлов
+  - Нет контроля доступа
+  - Нет аудита
+  - **Теги:** patient.medical, patient.pii, encrypt-at-rest, no-logs
+end note
+
+note right of lab_registry_excel
+  **КРИТИЧЕСКИЕ ПРОБЛЕМЫ:**
+  - Реестры содержат ПДн (ФИО) и медданные (результаты)
+  - Нет шифрования
+  - Нет контроля доступа
+  - Нет версионирования
+  - **Теги:** patient.medical, patient.pii, encrypt-at-rest
+end note
+
+note right of external_lab
+  **Проблемы интеграции:**
+  - Внешняя система без контроля с нашей стороны
+  - Нет гарантий безопасности передачи
+  - Нет согласованных протоколов безопасности
+  - **Требуется:** API с mTLS, минимизация ПДн (ID вместо ФИО)
+end note
+
+@enduml
+

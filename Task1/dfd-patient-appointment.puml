@@ -1,0 +1,67 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title DFD: Запись пациента на приём
+
+LAYOUT_WITH_LEGEND()
+
+' Внешние сущности
+Person(patient, "Пациент", "Обращается за записью на приём")
+Person(receptionist, "Администратор ресепшена", "Обрабатывает запросы на запись")
+Person(doctor, "Врач", "Проводит приёмы")
+
+' Системы и хранилища
+System_Boundary(medikamente, "Система Медикаменте") {
+    Container(file_server, "Файловый сервер", "Windows Server 2022", "Хранит файлы Excel, документы")
+    ContainerDb(excel_patients, "Patients.xlsx", "Excel", "Список пациентов с ПДн")
+    ContainerDb(excel_journals, "Journals/", "Excel", "Журналы записей по врачам")
+    ContainerDb(patient_folders, "Pacients/", "Папки", "Папки пациентов с документами")
+    System(ad, "Active Directory", "Windows AD", "Аутентификация пользователей")
+    System(mail, "Exchange Server", "Email", "Внутренняя почта")
+}
+
+' Потоки данных
+Rel(patient, receptionist, "Запрос на запись\n(ФИО, телефон, желаемое время)", "Телефон/лично")
+Rel(receptionist, ad, "Аутентификация", "LDAP")
+Rel(receptionist, excel_patients, "Чтение/обновление\nсписка пациентов", "ПДн: ФИО, ДР, контакты, паспорт")
+Rel(receptionist, excel_journals, "Создание/обновление записи\nв журнале врача", "Дата, время, ФИО пациента, контакты, тип услуги")
+Rel(receptionist, patient_folders, "Создание/обновление\nпапки пациента", "Документы: паспорт, договор, согласия")
+Rel(receptionist, mail, "Отправка подтверждения\nили уведомлений", "Email с ПДн")
+Rel(doctor, excel_journals, "Просмотр своего журнала\nредактирование записей", "Чтение/изменение записей")
+Rel(doctor, patient_folders, "Доступ к папке пациента\nдля подготовки к приёму", "Чтение документов")
+
+' Примечания о безопасности
+note right of excel_patients
+  **Проблемы безопасности:**
+  - Нет шифрования файла
+  - Нет контроля доступа на уровне записей
+  - Нет аудита изменений
+  - Хранятся особо защищаемые ПДн (паспорт)
+end note
+
+note right of excel_journals
+  **Проблемы безопасности:**
+  - ПДн в открытом виде
+  - Нет разграничения доступа между врачами
+  - Нет шифрования
+  - Нет логирования доступа
+end note
+
+note right of patient_folders
+  **Проблемы безопасности:**
+  - Файлы с ПДн и медданными без шифрования
+  - Доступ через общий сетевой ресурс
+  - Нет контроля целостности
+  - Нет версионирования
+end note
+
+note right of mail
+  **Проблемы безопасности:**
+  - Передача ПДн по незащищённому каналу
+  - Нет DLP контроля
+  - Нет шифрования вложений
+end note
+
+@enduml
+
